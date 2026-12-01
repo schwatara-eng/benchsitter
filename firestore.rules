@@ -1,0 +1,236 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'schwatara@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidBench(data) {
+      return data.keys().hasAll([
+        'id', 'indexNumber', 'name', 'shortName', 'district', 'region', 'regionLabel',
+        'bestTime', 'bestTimeLabel', 'tagline', 'editorialEssay', 'transit',
+        'nearbyAmenities', 'noiseProfile', 'coordinatesText', 'lat', 'lng',
+        'mapX', 'mapY', 'hasBackrest', 'materialLabel', 'materialType',
+        'seatHeightCm', 'seatDepthCm', 'backrestAngleDeg', 'canopyType',
+        'shadeRatioPercent', 'sightlineLabel', 'sunlight', 'quietness',
+        'ergonomicsScore', 'accessScore', 'bookTitle', 'bookAuthor',
+        'bookPublisher', 'bookQuote', 'source', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'indexNumber', 'name', 'shortName', 'district', 'region', 'regionLabel',
+        'bestTime', 'bestTimeLabel', 'tagline', 'editorialEssay', 'transit',
+        'nearbyAmenities', 'noiseProfile', 'coordinatesText', 'lat', 'lng',
+        'mapX', 'mapY', 'hasBackrest', 'materialLabel', 'materialType',
+        'seatHeightCm', 'seatDepthCm', 'backrestAngleDeg', 'canopyType',
+        'shadeRatioPercent', 'sightlineLabel', 'sunlight', 'quietness',
+        'ergonomicsScore', 'accessScore', 'bookTitle', 'bookAuthor',
+        'bookPublisher', 'bookQuote', 'source', 'osmId', 'imagePath', 'imageCaption',
+        'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.indexNumber is string && data.indexNumber.size() >= 1 && data.indexNumber.size() <= 16 &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+      data.shortName is string && data.shortName.size() >= 1 && data.shortName.size() <= 60 &&
+      data.district is string && data.district.size() >= 1 && data.district.size() <= 80 &&
+      data.region in ['seoul-center', 'hangang', 'forest-trail', 'gyeonggi'] &&
+      data.regionLabel is string && data.regionLabel.size() >= 1 && data.regionLabel.size() <= 30 &&
+      data.bestTime in ['morning', 'afternoon', 'sunset'] &&
+      data.bestTimeLabel is string && data.bestTimeLabel.size() >= 1 && data.bestTimeLabel.size() <= 40 &&
+      data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 200 &&
+      data.editorialEssay is string && data.editorialEssay.size() >= 1 && data.editorialEssay.size() <= 2000 &&
+      data.transit is string && data.transit.size() <= 300 &&
+      data.nearbyAmenities is string && data.nearbyAmenities.size() <= 300 &&
+      data.noiseProfile is string && data.noiseProfile.size() <= 200 &&
+      data.coordinatesText is string && data.coordinatesText.size() <= 60 &&
+      data.lat is number && data.lat >= 36.5 && data.lat <= 38.3 &&
+      data.lng is number && data.lng >= 126.3 && data.lng <= 127.8 &&
+      data.mapX is number && data.mapX >= 0 && data.mapX <= 1000 &&
+      data.mapY is number && data.mapY >= 0 && data.mapY <= 760 &&
+      data.hasBackrest is bool &&
+      data.materialLabel is string && data.materialLabel.size() >= 1 && data.materialLabel.size() <= 120 &&
+      data.materialType in ['timber', 'stone', 'teak-concrete', 'deck'] &&
+      data.seatHeightCm is number && data.seatHeightCm >= 20 && data.seatHeightCm <= 70 &&
+      data.seatDepthCm is number && data.seatDepthCm >= 25 && data.seatDepthCm <= 120 &&
+      data.backrestAngleDeg is number && data.backrestAngleDeg >= 85 && data.backrestAngleDeg <= 135 &&
+      data.canopyType in ['zelkova', 'pine', 'willow', 'pergola', 'open-sky', 'cherry', 'reed'] &&
+      data.shadeRatioPercent is number && data.shadeRatioPercent >= 0 && data.shadeRatioPercent <= 100 &&
+      data.sightlineLabel is string && data.sightlineLabel.size() <= 160 &&
+      data.sunlight is number && data.sunlight >= 1 && data.sunlight <= 5 &&
+      data.quietness is number && data.quietness >= 1 && data.quietness <= 5 &&
+      data.ergonomicsScore is number && data.ergonomicsScore >= 1 && data.ergonomicsScore <= 5 &&
+      data.accessScore is number && data.accessScore >= 1 && data.accessScore <= 5 &&
+      data.bookTitle is string && data.bookTitle.size() <= 120 &&
+      data.bookAuthor is string && data.bookAuthor.size() <= 80 &&
+      data.bookPublisher is string && data.bookPublisher.size() <= 80 &&
+      data.bookQuote is string && data.bookQuote.size() <= 400 &&
+      data.source in ['editorial', 'osm-imported', 'community'] &&
+      (!('osmId' in data) || (data.osmId is string && data.osmId.size() <= 64)) &&
+      (!('imagePath' in data) || (data.imagePath is string && data.imagePath.size() <= 300)) &&
+      (!('imageCaption' in data) || (data.imageCaption is string && data.imageCaption.size() <= 200)) &&
+      isValidId(data.authorId) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+        'name', 'district', 'region', 'bestTime', 'tagline', 'transit',
+        'lat', 'lng', 'mapX', 'mapY', 'hasBackrest', 'materialType',
+        'quietness', 'sunlight', 'bookTitle', 'bookAuthor', 'source',
+        'osmId', 'status', 'submitterId', 'submitterName', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'district', 'region', 'bestTime', 'tagline', 'transit',
+        'lat', 'lng', 'mapX', 'mapY', 'hasBackrest', 'materialType',
+        'quietness', 'sunlight', 'bookTitle', 'bookAuthor', 'source',
+        'osmId', 'status', 'submitterId', 'submitterName', 'createdAt', 'updatedAt'
+      ]) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+      data.district is string && data.district.size() >= 1 && data.district.size() <= 80 &&
+      data.region in ['seoul-center', 'hangang', 'forest-trail', 'gyeonggi'] &&
+      data.bestTime in ['morning', 'afternoon', 'sunset'] &&
+      data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 200 &&
+      data.transit is string && data.transit.size() <= 300 &&
+      data.lat is number && data.lat >= 36.5 && data.lat <= 38.3 &&
+      data.lng is number && data.lng >= 126.3 && data.lng <= 127.8 &&
+      data.mapX is number && data.mapX >= 0 && data.mapX <= 1000 &&
+      data.mapY is number && data.mapY >= 0 && data.mapY <= 760 &&
+      data.hasBackrest is bool &&
+      data.materialType in ['timber', 'stone', 'teak-concrete', 'deck'] &&
+      data.quietness is number && data.quietness >= 1 && data.quietness <= 5 &&
+      data.sunlight is number && data.sunlight >= 1 && data.sunlight <= 5 &&
+      data.bookTitle is string && data.bookTitle.size() <= 120 &&
+      data.bookAuthor is string && data.bookAuthor.size() <= 80 &&
+      data.source in ['community', 'osm-import'] &&
+      data.osmId is string && data.osmId.size() <= 64 &&
+      data.status in ['pending', 'approved', 'rejected'] &&
+      isValidId(data.submitterId) &&
+      data.submitterName is string && data.submitterName.size() >= 1 && data.submitterName.size() <= 80 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data) {
+      return data.keys().hasAll(['benchId', 'benchName', 'createdAt']) &&
+      data.keys().hasOnly(['benchId', 'benchName', 'createdAt']) &&
+      isValidId(data.benchId) &&
+      data.benchName is string && data.benchName.size() >= 1 && data.benchName.size() <= 120 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidNote(data) {
+      return data.keys().hasAll(['spotId', 'spotName', 'bookTitle', 'memo', 'visitedDate', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['spotId', 'spotName', 'bookTitle', 'memo', 'visitedDate', 'createdAt', 'updatedAt']) &&
+      isValidId(data.spotId) &&
+      data.spotName is string && data.spotName.size() >= 1 && data.spotName.size() <= 120 &&
+      data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 120 &&
+      data.memo is string && data.memo.size() >= 1 && data.memo.size() <= 600 &&
+      data.visitedDate is string && data.visitedDate.size() == 10 && data.visitedDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /benches/{benchId} {
+      allow get: if isValidId(benchId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(benchId) && isValidBench(incoming())
+        && incoming().id == benchId
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(benchId) && isValidBench(incoming())
+        && incoming().id == existing().id
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(benchId);
+    }
+
+    match /submissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (existing().submitterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.submitterId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(submissionId) && isValidSubmission(incoming())
+        && incoming().submitterId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(submissionId) && isValidSubmission(incoming())
+        && incoming().submitterId == existing().submitterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status == 'pending'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(submissionId)
+        && ((existing().submitterId == request.auth.uid && existing().status == 'pending') || isAdmin());
+    }
+
+    match /users/{userId}/bookmarks/{benchId} {
+      allow get: if isOwner(userId) && isValidId(benchId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(benchId) && isValidBookmark(incoming())
+        && incoming().benchId == benchId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(benchId);
+    }
+
+    match /users/{userId}/notes/{noteId} {
+      allow get: if isOwner(userId) && isValidId(noteId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(noteId) && isValidNote(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(noteId) && isValidNote(incoming())
+        && incoming().spotId == existing().spotId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['bookTitle', 'memo', 'visitedDate', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(noteId);
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list, write: if false;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+  }
+}
